@@ -1,7 +1,11 @@
-const C = 'kasir-v1';
+const C = 'kasir-v2';
 const F = ['./', 'index.html', 'manifest.json', 'icon.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(C)
+      .then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 self.addEventListener('activate', e => {
   e.waitUntil(
@@ -10,18 +14,18 @@ self.addEventListener('activate', e => {
       .then(() => self.clients.claim())
   );
 });
+// Online: selalu ambil versi terbaru dari server. Offline: pakai simpanan di HP.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(m => {
-      const n = fetch(e.request).then(r => {
+    fetch(e.request, { cache: 'no-cache' })
+      .then(r => {
         if (r && r.ok) {
           const cp = r.clone();
           caches.open(C).then(c => c.put(e.request, cp));
         }
         return r;
-      }).catch(() => m);
-      return m || n;
-    })
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
